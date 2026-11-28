@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2028 考研学习台</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#edf3f5;color:#183343;font:16px/1.65 system-ui,sans-serif}header{background:#133440;color:white;padding:32px max(5vw,20px)}header small{color:#99e0c9}h1{margin:0;font-size:clamp(32px,6vw,50px)}header p{margin:0}main{max-width:1100px;margin:auto;padding:20px}nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}button,input,select,textarea{font:inherit;color:inherit;background:white;border:1px solid #a9bfc6;border-radius:7px;padding:7px 11px;max-width:100%}button,summary{cursor:pointer}button:hover{outline:2px solid #63b8a0}.on,form button{background:#146450;color:white}article,form,section{background:white;border:1px solid #cfdee3;border-radius:12px;padding:16px;margin:10px 0}h3,p{margin:5px 0 9px}p{white-space:pre-wrap}label{display:grid;margin:8px 0}small{color:#476674}textarea{min-height:75px}details{margin:8px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}.grid article{margin:0}output{color:#146450}</style>
-<header><small>2028 考研 · 课程实验</small><h1>考研学习台</h1><p>白天重点推进数学一、408 和英语，同步记录课程与实验。</p></header><main><div id="account"></div><nav></nav><output aria-live="polite"></output><div id="view"></div></main>
+<header><small>2028 考研 · 课程实验</small><h1>考研学习台</h1><p>白天重点推进数学一、408 和英语，同步记录课程与实验。</p></header><main><nav></nav><output aria-live="polite"></output><div id="view"></div></main>
 <script>
 const groups={'数学一':['高数基础与强化'],'408':['数据结构与算法','408 综合复习'],'英语':['英语备考'],'操作系统':['进程创建与回收','fork / exec / wait','SJF / SRTF','互斥与同步','生产者消费者'],'组成原理':['主频、CPI、IPC','补码','存储器','Cache','虚拟存储器','校验码'],'数电 / FPGA':['Quartus 与移位寄存器'],'自然语言处理':['FMM / BMM','HMM 与 Viterbi']};
 const initial={topics:Object.entries(groups).flatMap(([course,items])=>items.map(name=>({course,name,id:name,status:course==='数电 / FPGA'?'待实践':'学习中',lab:course==='数电 / FPGA'?'Quartus 移位寄存器实验':'',resource:{'数学一':'武忠祥基础／强化、同济课后题','408':'王道、左程云','英语':'按实际进度补充'}[course]||'已接触'}))),tasks:[],notes:[],history:[],round:0};
@@ -18,23 +18,8 @@ const bank=[
 ['生产者消费者','综合','容量为 1 的缓冲区初始为空。写出信号量操作并解释为什么先申请空位再上锁。','需要 empty、full、mutex','初值为 1、0、1','生产者 P(empty)、P(mutex)、写入、V(mutex)、V(full)。消费者 P(full)、P(mutex)、读取、V(mutex)、V(empty)。持锁等待空位可能阻止消费者取走元素。','检查等待顺序。','计数信号量约束容量，互斥量保护临界区。'],
 ['Cache','综合','直接映射 Cache 有 16 行，每块 16 字节，地址为 32 位。划分地址并解释两个不同块为何冲突。','偏移取决于块大小','索引取决于行数','偏移 4 位，索引 4 位，标记 24 位。两个块索引相同且标记不同会竞争同一行。','按字节地址划分。','直接映射中每个块只有一个候选位置。']
 ];
-let revision=0, username='';
-async function api(path,method='GET',data){
-  const options={method};
-  if(data!==undefined){options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(data)}
-  const r=await fetch('/api/'+path,options), out=await r.json();
-  if(!r.ok)throw Object.assign(new Error(out.error),{status:r.status});
-  return out;
-}
-async function encode(state){
-  for(const note of state.notes) note.files=await Promise.all(note.files.map(f=>f instanceof File?new Promise((ok,no)=>{
-    const reader=new FileReader();
-    reader.onload=()=>ok({name:f.name,content:reader.result.split(',')[1]});
-    reader.onerror=()=>no(reader.error);
-    reader.readAsDataURL(f);
-  }):f));
-  return state;
-}
+const db=new Promise((resolve,reject)=>{const r=indexedDB.open('study2028',1);r.onupgradeneeded=()=>r.result.createObjectStore('records');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+async function store(mode,fn){const d=await db;return new Promise((ok,no)=>{const tx=d.transaction('records',mode),r=fn(tx.objectStore('records'));tx.oncomplete=()=>ok(r.result);tx.onabort=()=>no(tx.error)})}
 const $=s=>document.querySelector(s), id=()=>crypto.randomUUID(), h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function date(n=0){const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')}
 let D,tab=0,topic='',course='',day='',taskStatus='',saving=false;
@@ -45,7 +30,7 @@ const options=(list,current)=>list.map(x=>'<option '+(x===current?'selected':'')
 const selectTopic=()=>'<label>关联知识点<select name="topic">'+D.topics.map(t=>'<option value="'+h(t.id)+'" '+(topic===t.id?'selected':'')+'>'+h(t.course+' · '+t.name)+'</option>').join('')+'</select></label>';
 const name=t=>D.topics.find(x=>x.id===t)?.name||t;
 const status=t=>t.done?'已完成':t.date<date()||t.delayed?'延期':'待办';
-async function save(edit,message='已保存'){if(saving)return;saving=true;try{const next=structuredClone(D);edit(next);await encode(next);revision=(await api('study','PUT',{state:next,revision})).revision;D=next;render();$('output').textContent=message}catch(e){$('output').textContent='无法保存：'+e.message}finally{saving=false}}
+async function save(edit,message='已保存'){if(saving)return;saving=true;try{const next=structuredClone(D);edit(next);await store('readwrite',s=>s.put(next,'state'));D=next;render();$('output').textContent=message}catch(e){$('output').textContent='无法保存：'+e.message}finally{saving=false}}
 function rank(k){const f=D.history.findLast(x=>x.topic===k&&x.round<D.round);return (D.tasks.some(t=>t.topic===k&&t.review&&!t.done&&t.date<=date())?4:0)+(f?.result==='卡住'?3:f?.result==='需要复习'?2:0)+(topic===k?1:0)}
 function questions(){return [...new Set(bank.map(q=>q[1]))].map(type=>{const pool=bank.filter(q=>q[1]===type);return pool.map((q,i)=>({q,order:(i+D.round)%pool.length})).sort((a,b)=>(D.history.findLast(x=>x.topic===b.q[0]&&x.round<D.round)?.result==='卡住'?1:0)-(D.history.findLast(x=>x.topic===a.q[0]&&x.round<D.round)?.result==='卡住'?1:0)||a.order-b.order)[0].q}).concat(D.notes.filter(n=>n.kind==='自编题'&&n.body).map(n=>[n.topic,'自编题',n.body,'列出已知条件','写出下一步可检验的推导',n.answer||'待补充参考答案','核对前提和中间结果。','记录本题用到的知识。'])).sort((a,b)=>rank(b[0])-rank(a[0]))}
 function taskRow(t){return '<article><strong>'+h(t.title)+'</strong> · '+status(t)+'<p>'+h(t.date+' · '+name(t.topic)+(t.doneDate?' · 完成于 '+t.doneDate:''))+'</p>'+button('done',t.done?'恢复待办':'标为完成',t.id)+(t.done?'':'<label>修改计划日期<input type="date" data-task="'+t.id+'" value="'+h(t.date)+'"></label>')+'</article>'}
@@ -56,21 +41,10 @@ if(tab===2){s+='<p>第 '+(D.round+1)+' 组 · 到期复习和卡住的知识点�
 if(tab===3){s+='<form id="note">'+selectTopic()+'<label>记录类型<select name="kind">'+options(['笔记','学习进度','错题','代码','实验截图','排错记录','自编题'],'笔记')+'</select></label><label>标题<input name="title" required></label><label>内容<textarea name="body"></textarea></label><label>参考答案（自编题选填）<textarea name="answer"></textarea></label><label>上传题目、代码或实验截图<input type="file" name="files" multiple></label><button>保存记录</button></form>'+[...D.notes].reverse().map(n=>'<article><small>'+h(n.kind+' · '+name(n.topic)+' · '+n.date)+'</small><h3>'+h(n.title)+'</h3><p>'+h(n.body)+'</p>'+n.files.map((f,i)=>button('file','下载 '+f.name,n.id+'|'+i)).join(' ')+'</article>').join('')}
 if(tab===4){s+=[...new Set(D.topics.map(t=>t.course))].map(c=>'<section><h3>'+h(c)+'</h3>'+D.topics.filter(t=>t.course===c).map(t=>'<details><summary>'+h(t.name+' · '+t.status)+'</summary><p>'+h(t.resource||'资料待补充')+'<br>实验：'+h(t.lab||'待关联')+'</p>'+D.tasks.filter(x=>x.topic===t.id).map(x=>'<div>'+h(x.date+' · '+x.title+' · '+status(x))+'</div>').join('')+D.notes.filter(x=>x.topic===t.id).map(x=>'<div>'+h(x.kind+' · '+x.title)+'</div>').join('')+button('note','添加关联记录',t.id)+'</details>').join('')+'</section>').join('')}
 $('#view').innerHTML=s}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;if(b.dataset.action==='logout'){if(!saving)api('logout','POST',{}).then(showLogin).catch(report);return}if(!D)return;const {action,value}=b.dataset;if(action==='tab'){tab=+value;render()}if(action==='note'){topic=value;tab=3;render()}if(action==='today'||action==='all'){day=action==='today'?date():'';render()}if(action==='done')save(d=>{const t=d.tasks.find(t=>t.id===value);t.done=!t.done;t.doneDate=t.done?date():''});if(action==='next')save(d=>{d.round++},'已生成下一组');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const {action,value}=b.dataset;if(action==='tab'){tab=+value;render()}if(action==='note'){topic=value;tab=3;render()}if(action==='today'||action==='all'){day=action==='today'?date():'';render()}if(action==='done')save(d=>{const t=d.tasks.find(t=>t.id===value);t.done=!t.done;t.doneDate=t.done?date():''});if(action==='next')save(d=>{d.round++},'已生成下一组');
 if(action==='feedback'){const [i,result]=value.split('|'),batch=questions(),q=batch[+i];save(d=>{const history=d.history.filter(x=>x.topic===q[0]);let wins=0;for(const a of history.reverse()){if(a.result!=='完成')break;wins++}const due=date(result==='卡住'?0:result==='需要复习'?1:[3,7,14,30][Math.min(wins,3)]);d.history.push({round:d.round,key:q[2],topic:q[0],result});const pending=d.tasks.find(t=>t.topic===q[0]&&t.review&&!t.done);if(pending){pending.date=due;pending.delayed=false}else d.tasks.push({id:id(),title:'间隔复习 · '+name(q[0]),topic:q[0],date:due,review:true});if(batch.every(item=>d.history.some(x=>x.round===d.round&&x.key===item[2]&&x.topic===item[0])))d.round++},'反馈已保存，复习任务已更新')}
-if(action==='file'){const [n,i]=value.split('|'),f=D.notes.find(x=>x.id===n).files[i],url=URL.createObjectURL(new Blob([Uint8Array.from(atob(f.content),c=>c.charCodeAt(0))])),a=document.createElement('a');a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}});
+if(action==='file'){const [n,i]=value.split('|'),f=D.notes.find(x=>x.id===n).files[i],url=URL.createObjectURL(f),a=document.createElement('a');a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}});
 document.addEventListener('change',e=>{const x=e.target;if(x.id==='day')day=x.value;else if(x.id==='taskStatus')taskStatus=x.value;else if(x.id==='course')course=x.value;else if(x.dataset.topic){save(d=>{d.topics.find(t=>t.id===x.dataset.topic).status=x.value});return}else if(x.dataset.task&&x.value){save(d=>{const t=d.tasks.find(t=>t.id===x.dataset.task);t.delayed=x.value>t.date;t.date=x.value});return}else return;render()});
-document.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target),v=Object.fromEntries(f),kind=e.target.id;if(kind==='auth'){api(e.submitter?.value==='register'?'register':'login','POST',v).then(loadAccount).catch(report);return}if(!D)return;save(d=>{if(kind==='task')d.tasks.push({...v,id:id()});if(kind==='topic')d.topics.push({...v,id:id(),status:'学习中'});if(kind==='note')d.notes.push({...v,id:id(),date:date(),files:f.getAll('files').filter(x=>x.name)})})});
-function report(e){$('output').textContent=e.message}
-function showLogin(){
-  D=null;username='';tab=0;topic='';course='';day='';taskStatus='';
-  $('nav').innerHTML='';$('#view').innerHTML='';$('output').textContent='';
-  $('#account').innerHTML='<form id="auth"><h2>登录学习台</h2><label>用户名<input name="username" autocomplete="username" required minlength="3" maxlength="32"></label><label>密码（至少 12 个字符）<input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128"></label><div class="row"><button value="login">登录</button><button value="register">注册</button></div></form>';
-}
-async function loadAccount(){
-  try{const result=await api('study');D=result.state||structuredClone(initial);revision=result.revision;username=result.username;
-    $('#account').innerHTML='<p>当前账号 '+h(username)+' '+button('logout','退出登录')+'</p>';$('output').textContent='';render();
-  }catch(e){showLogin();if(e.status!==401)report(e)}
-}
-loadAccount();
+document.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target),v=Object.fromEntries(f),kind=e.target.id;save(d=>{if(kind==='task')d.tasks.push({...v,id:id()});if(kind==='topic')d.topics.push({...v,id:id(),status:'学习中'});if(kind==='note')d.notes.push({...v,id:id(),date:date(),files:f.getAll('files').filter(x=>x.name)})})});
+store('readonly',s=>s.get('state')).then(d=>{D=d||initial;render()}).catch(e=>{$('output').textContent='无法打开浏览器存储：'+e.message});
 </script></html>
