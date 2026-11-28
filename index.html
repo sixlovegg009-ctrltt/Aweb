@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2028 考研学习台</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#edf3f5;color:#183343;font:16px/1.65 system-ui,sans-serif}header{background:#133440;color:white;padding:32px max(5vw,20px)}header small{color:#99e0c9}h1{margin:0;font-size:clamp(32px,6vw,50px)}header p{margin:0}main{max-width:1100px;margin:auto;padding:20px}nav,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}button,input,select,textarea{font:inherit;color:inherit;background:white;border:1px solid #a9bfc6;border-radius:7px;padding:7px 11px;max-width:100%}button,summary{cursor:pointer}button:hover{outline:2px solid #63b8a0}.on,form button{background:#146450;color:white}article,form,section{background:white;border:1px solid #cfdee3;border-radius:12px;padding:16px;margin:10px 0}h3,p{margin:5px 0 9px}p{white-space:pre-wrap}label{display:grid;margin:8px 0}small{color:#476674}textarea{min-height:75px}details{margin:8px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px}.grid article{margin:0}output{color:#146450}</style>
+<header><small>2028 考研 · 课程实验</small><h1>考研学习台</h1><p>白天重点推进数学一、408 和英语，同步记录课程与实验。</p></header><main><div id="account"></div><nav></nav><output aria-live="polite"></output><div id="view"></div></main>
+<script>
+const groups={'数学一':['高数基础与强化'],'408':['数据结构与算法','408 综合复习'],'英语':['英语备考'],'操作系统':['进程创建与回收','fork / exec / wait','SJF / SRTF','互斥与同步','生产者消费者'],'组成原理':['主频、CPI、IPC','补码','存储器','Cache','虚拟存储器','校验码'],'数电 / FPGA':['Quartus 与移位寄存器'],'自然语言处理':['FMM / BMM','HMM 与 Viterbi']};
+const initial={topics:Object.entries(groups).flatMap(([course,items])=>items.map(name=>({course,name,id:name,status:course==='数电 / FPGA'?'待实践':'学习中',lab:course==='数电 / FPGA'?'Quartus 移位寄存器实验':'',resource:{'数学一':'武忠祥基础／强化、同济课后题','408':'王道、左程云','英语':'按实际进度补充'}[course]||'已接触'}))),tasks:[],notes:[],history:[],round:0};
+const bank=[
+['高数基础与强化','概念辨析','在一点连续是否保证可导？','比较左右差商','试试绝对值在零点','绝对值在零点连续，左差商 −1，右差商 1，所以不可导。','连续性考察函数值趋近，可导性考察差商。','可导推出连续。'],
+['英语备考','概念辨析','Although it is cheap, it is rarely used. 哪部分是主句？','找让步连词','Although 引导从句','主句是 it is rarely used，作者主要陈述它很少被使用。','让步信息不能替代主要断言。','先辨认主从句。'],
+['主频、CPI、IPC','计算','执行 20 亿条指令，CPI 为 1.5，主频 3 GHz。求运行时间和 IPC。','算总周期','用周期数除以频率','总计 30 亿周期，耗时 1 秒，IPC 为 2/3。','区分每周期指令数与每指令周期数。','执行时间 = 指令数 × CPI ÷ 主频。'],
+['补码','计算','8 位补码 11110110 对应什么整数？','观察符号位','把无符号值减 256','246 − 256 = −10。','先固定字长。','n 位负补码的编码值与原值相差 2ⁿ。'],
+['SJF / SRTF','手算','P1 在时刻 0 到达需 8，P2 在时刻 2 到达需 3。用 SRTF 排程并求平均等待。','在新进程到达时比较剩余时间','时刻 2，P1 尚需 6','P1 执行 0–2，P2 执行 2–5，P1 执行 5–11。等待分别是 3、0，平均 1.5。','抢占比较剩余时长。','等待 = 完成 − 到达 − 服务。'],
+['HMM 与 Viterbi','手算','A、B 的前一步分数为 0.4、0.2。到 A 的转移概率为 0.5、0.7，A 的发射概率 0.8。求新分数和前驱。','分别计算候选路径','两个乘积为 0.2 和 0.14','取较大的 0.2 乘 0.8，得 0.16，前驱是 A。','Viterbi 取最大值。','保存分数和回溯指针。'],
+['fork / exec / wait','代码阅读','阅读 if (fork()==0) { execl("/bin/echo","echo","ok",(char*)0); _exit(1); } else { wait(NULL); }。假设系统调用成功，子进程是否执行 _exit(1)？','看 fork 返回值','exec 成功时替换进程映像','不会。子进程执行 echo 输出 ok，父进程 wait 回收子进程。','实际代码应处理 fork 返回 −1。','fork 创建，exec 替换，wait 回收。'],
+['数据结构与算法','代码阅读','闭区间二分查找中，若 a[mid] < x，如何更新边界？','排除 mid','考虑只剩一个元素','更新 lo = mid + 1。','lo = mid 可能导致循环停滞。','每轮都要缩小搜索区间。'],
+['Quartus 与移位寄存器','实验排错','4 位移位寄存器仿真始终输出 0000。怎样定位？','先核验时钟和复位','向首级输入一个高脉冲','确认复位解除、有效时钟沿和移位使能。注入高脉冲并逐级观察波形，核对移位方向与输入采样。','测试平台不要无意间在采样沿同时切换输入。','用可辨识输入追踪信号传播。'],
+['Quartus 与移位寄存器','实验排错','仿真输出为 1000、0100、0010、0001，但预期相反。优先核验什么？','检查位序','对照移位拼接和串行输入端','先核对规格定义的移位方向，再检查 HDL 拼接顺序、波形的位索引和引脚映射。','显示顺序与实际索引可能不同。','用单比特脉冲验证方向。'],
+['生产者消费者','综合','容量为 1 的缓冲区初始为空。写出信号量操作并解释为什么先申请空位再上锁。','需要 empty、full、mutex','初值为 1、0、1','生产者 P(empty)、P(mutex)、写入、V(mutex)、V(full)。消费者 P(full)、P(mutex)、读取、V(mutex)、V(empty)。持锁等待空位可能阻止消费者取走元素。','检查等待顺序。','计数信号量约束容量，互斥量保护临界区。'],
+['Cache','综合','直接映射 Cache 有 16 行，每块 16 字节，地址为 32 位。划分地址并解释两个不同块为何冲突。','偏移取决于块大小','索引取决于行数','偏移 4 位，索引 4 位，标记 24 位。两个块索引相同且标记不同会竞争同一行。','按字节地址划分。','直接映射中每个块只有一个候选位置。']
+];
+let revision=0, username='';
+async function api(path,method='GET',data){
+  const options={method};
+  if(data!==undefined){options.headers={'Content-Type':'application/json'};options.body=JSON.stringify(data)}
+  const r=await fetch('/api/'+path,options), out=await r.json();
+  if(!r.ok)throw Object.assign(new Error(out.error),{status:r.status});
+  return out;
+}
+async function encode(state){
+  for(const note of state.notes) note.files=await Promise.all(note.files.map(f=>f instanceof File?new Promise((ok,no)=>{
+    const reader=new FileReader();
+    reader.onload=()=>ok({name:f.name,content:reader.result.split(',')[1]});
+    reader.onerror=()=>no(reader.error);
+    reader.readAsDataURL(f);
+  }):f));
+  return state;
+}
+const $=s=>document.querySelector(s), id=()=>crypto.randomUUID(), h=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function date(n=0){const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')}
+let D,tab=0,topic='',course='',day='',taskStatus='',saving=false;
+const names=['日期任务','知识进度','分层训练','笔记与附件','课程关联'];
+const states=['学习中','待复习','待实践','已掌握'];
+const button=(action,label,value='')=>'<button type="button" data-action="'+action+'" data-value="'+h(value)+'">'+h(label)+'</button>';
+const options=(list,current)=>list.map(x=>'<option '+(x===current?'selected':'')+'>'+h(x)+'</option>').join('');
+const selectTopic=()=>'<label>关联知识点<select name="topic">'+D.topics.map(t=>'<option value="'+h(t.id)+'" '+(topic===t.id?'selected':'')+'>'+h(t.course+' · '+t.name)+'</option>').join('')+'</select></label>';
+const name=t=>D.topics.find(x=>x.id===t)?.name||t;
+const status=t=>t.done?'已完成':t.date<date()||t.delayed?'延期':'待办';
+async function save(edit,message='已保存'){if(saving)return;saving=true;try{const next=structuredClone(D);edit(next);await encode(next);revision=(await api('study','PUT',{state:next,revision})).revision;D=next;render();$('output').textContent=message}catch(e){$('output').textContent='无法保存：'+e.message}finally{saving=false}}
+function rank(k){const f=D.history.findLast(x=>x.topic===k&&x.round<D.round);return (D.tasks.some(t=>t.topic===k&&t.review&&!t.done&&t.date<=date())?4:0)+(f?.result==='卡住'?3:f?.result==='需要复习'?2:0)+(topic===k?1:0)}
+function questions(){return [...new Set(bank.map(q=>q[1]))].map(type=>{const pool=bank.filter(q=>q[1]===type);return pool.map((q,i)=>({q,order:(i+D.round)%pool.length})).sort((a,b)=>(D.history.findLast(x=>x.topic===b.q[0]&&x.round<D.round)?.result==='卡住'?1:0)-(D.history.findLast(x=>x.topic===a.q[0]&&x.round<D.round)?.result==='卡住'?1:0)||a.order-b.order)[0].q}).concat(D.notes.filter(n=>n.kind==='自编题'&&n.body).map(n=>[n.topic,'自编题',n.body,'列出已知条件','写出下一步可检验的推导',n.answer||'待补充参考答案','核对前提和中间结果。','记录本题用到的知识。'])).sort((a,b)=>rank(b[0])-rank(a[0]))}
+function taskRow(t){return '<article><strong>'+h(t.title)+'</strong> · '+status(t)+'<p>'+h(t.date+' · '+name(t.topic)+(t.doneDate?' · 完成于 '+t.doneDate:''))+'</p>'+button('done',t.done?'恢复待办':'标为完成',t.id)+(t.done?'':'<label>修改计划日期<input type="date" data-task="'+t.id+'" value="'+h(t.date)+'"></label>')+'</article>'}
+function render(){$('nav').innerHTML=names.map((n,i)=>'<button data-action="tab" data-value="'+i+'" class="'+(i===tab?'on':'')+'">'+n+'</button>').join('');let s='<h2>'+names[tab]+'</h2>';
+if(tab===0){s+='<p>'+['待办','已完成','延期'].map(x=>x+' '+D.tasks.filter(t=>status(t)===x).length).join('　')+'</p><div class="row"><label>计划日期<input type="date" id="day" value="'+day+'"></label><label>任务状态<select id="taskStatus">'+options(['全部','待办','已完成','延期'],taskStatus)+'</select></label>'+button('today','今天')+button('all','所有日期')+'</div>';s+=D.tasks.filter(t=>(!day||t.date===day)&&(!taskStatus||taskStatus==='全部'||status(t)===taskStatus)).sort((a,b)=>a.date.localeCompare(b.date)).map(taskRow).join('')||'<p>此筛选下暂无任务。</p>';s+='<form id="task"><h3>添加任务</h3>'+selectTopic()+'<label>任务名称<input name="title" required></label><label>计划日期<input type="date" name="date" required value="'+date()+'"></label><button>保存任务</button></form>'}
+if(tab===1){s+='<label>课程<select id="course">'+options(['全部',...new Set(D.topics.map(t=>t.course))],course)+'</select></label><div class="grid">'+D.topics.filter(t=>!course||course==='全部'||t.course===course).map(t=>'<article><small>'+h(t.course)+'</small><h3>'+h(t.name)+'</h3><p>'+h(t.resource)+'</p><label>知识状态<select data-topic="'+h(t.id)+'">'+options(states,t.status)+'</select></label>'+button('note','添加学习记录',t.id)+'</article>').join('')+'</div><form id="topic"><h3>添加知识点</h3><label>课程<input name="course" required></label><label>知识点<input name="name" required></label><label>资料与进度说明<input name="resource"></label><label>关联实验<input name="lab"></label><button>保存知识点</button></form>'}
+if(tab===2){s+='<p>第 '+(D.round+1)+' 组 · 到期复习和卡住的知识点优先。卡住当天复习，需要复习次日安排，连续完成按 3、7、14、30 天安排。</p>'+questions().map((q,i)=>{const prior=D.history.find(x=>x.round===D.round&&x.key===q[2]&&x.topic===q[0]);return '<article><small>'+h(q[1]+'题 · '+name(q[0]))+'</small><p>'+h(q[2])+'</p><details><summary>提示一</summary><p>'+h(q[3])+'</p><details><summary>提示二</summary><p>'+h(q[4])+'</p></details></details><details><summary>详细解答、易错点与知识总结</summary><p>'+h(q[5])+'</p><p>易错点：'+h(q[6])+'</p><p>知识总结：'+h(q[7])+'</p></details><div class="row">'+(prior?h(prior.result):['完成','卡住','需要复习'].map(r=>button('feedback',r,i+'|'+r)).join(''))+'</div></article>'}).join('')+button('next','生成下一组')}
+if(tab===3){s+='<form id="note">'+selectTopic()+'<label>记录类型<select name="kind">'+options(['笔记','学习进度','错题','代码','实验截图','排错记录','自编题'],'笔记')+'</select></label><label>标题<input name="title" required></label><label>内容<textarea name="body"></textarea></label><label>参考答案（自编题选填）<textarea name="answer"></textarea></label><label>上传题目、代码或实验截图<input type="file" name="files" multiple></label><button>保存记录</button></form>'+[...D.notes].reverse().map(n=>'<article><small>'+h(n.kind+' · '+name(n.topic)+' · '+n.date)+'</small><h3>'+h(n.title)+'</h3><p>'+h(n.body)+'</p>'+n.files.map((f,i)=>button('file','下载 '+f.name,n.id+'|'+i)).join(' ')+'</article>').join('')}
+if(tab===4){s+=[...new Set(D.topics.map(t=>t.course))].map(c=>'<section><h3>'+h(c)+'</h3>'+D.topics.filter(t=>t.course===c).map(t=>'<details><summary>'+h(t.name+' · '+t.status)+'</summary><p>'+h(t.resource||'资料待补充')+'<br>实验：'+h(t.lab||'待关联')+'</p>'+D.tasks.filter(x=>x.topic===t.id).map(x=>'<div>'+h(x.date+' · '+x.title+' · '+status(x))+'</div>').join('')+D.notes.filter(x=>x.topic===t.id).map(x=>'<div>'+h(x.kind+' · '+x.title)+'</div>').join('')+button('note','添加关联记录',t.id)+'</details>').join('')+'</section>').join('')}
+$('#view').innerHTML=s}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;if(b.dataset.action==='logout'){if(!saving)api('logout','POST',{}).then(showLogin).catch(report);return}if(!D)return;const {action,value}=b.dataset;if(action==='tab'){tab=+value;render()}if(action==='note'){topic=value;tab=3;render()}if(action==='today'||action==='all'){day=action==='today'?date():'';render()}if(action==='done')save(d=>{const t=d.tasks.find(t=>t.id===value);t.done=!t.done;t.doneDate=t.done?date():''});if(action==='next')save(d=>{d.round++},'已生成下一组');
+if(action==='feedback'){const [i,result]=value.split('|'),batch=questions(),q=batch[+i];save(d=>{const history=d.history.filter(x=>x.topic===q[0]);let wins=0;for(const a of history.reverse()){if(a.result!=='完成')break;wins++}const due=date(result==='卡住'?0:result==='需要复习'?1:[3,7,14,30][Math.min(wins,3)]);d.history.push({round:d.round,key:q[2],topic:q[0],result});const pending=d.tasks.find(t=>t.topic===q[0]&&t.review&&!t.done);if(pending){pending.date=due;pending.delayed=false}else d.tasks.push({id:id(),title:'间隔复习 · '+name(q[0]),topic:q[0],date:due,review:true});if(batch.every(item=>d.history.some(x=>x.round===d.round&&x.key===item[2]&&x.topic===item[0])))d.round++},'反馈已保存，复习任务已更新')}
+if(action==='file'){const [n,i]=value.split('|'),f=D.notes.find(x=>x.id===n).files[i],url=URL.createObjectURL(new Blob([Uint8Array.from(atob(f.content),c=>c.charCodeAt(0))])),a=document.createElement('a');a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}});
+document.addEventListener('change',e=>{const x=e.target;if(x.id==='day')day=x.value;else if(x.id==='taskStatus')taskStatus=x.value;else if(x.id==='course')course=x.value;else if(x.dataset.topic){save(d=>{d.topics.find(t=>t.id===x.dataset.topic).status=x.value});return}else if(x.dataset.task&&x.value){save(d=>{const t=d.tasks.find(t=>t.id===x.dataset.task);t.delayed=x.value>t.date;t.date=x.value});return}else return;render()});
+document.addEventListener('submit',e=>{e.preventDefault();const f=new FormData(e.target),v=Object.fromEntries(f),kind=e.target.id;if(kind==='auth'){api(e.submitter?.value==='register'?'register':'login','POST',v).then(loadAccount).catch(report);return}if(!D)return;save(d=>{if(kind==='task')d.tasks.push({...v,id:id()});if(kind==='topic')d.topics.push({...v,id:id(),status:'学习中'});if(kind==='note')d.notes.push({...v,id:id(),date:date(),files:f.getAll('files').filter(x=>x.name)})})});
+function report(e){$('output').textContent=e.message}
+function showLogin(){
+  D=null;username='';tab=0;topic='';course='';day='';taskStatus='';
+  $('nav').innerHTML='';$('#view').innerHTML='';$('output').textContent='';
+  $('#account').innerHTML='<form id="auth"><h2>登录学习台</h2><label>用户名<input name="username" autocomplete="username" required minlength="3" maxlength="32"></label><label>密码（至少 12 个字符）<input type="password" name="password" autocomplete="current-password" required minlength="12" maxlength="128"></label><div class="row"><button value="login">登录</button><button value="register">注册</button></div></form>';
+}
+async function loadAccount(){
+  try{const result=await api('study');D=result.state||structuredClone(initial);revision=result.revision;username=result.username;
+    $('#account').innerHTML='<p>当前账号 '+h(username)+' '+button('logout','退出登录')+'</p>';$('output').textContent='';render();
+  }catch(e){showLogin();if(e.status!==401)report(e)}
+}
+loadAccount();
+</script></html>
